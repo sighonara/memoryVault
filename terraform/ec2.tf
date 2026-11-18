@@ -56,19 +56,19 @@ resource "aws_instance" "app" {
   }
 
   user_data = templatefile("${path.module}/templates/user_data.sh", {
-    region               = var.aws_region
-    account_id           = data.aws_caller_identity.current.account_id
-    ecr_repo_url         = aws_ecr_repository.app.repository_url
-    db_endpoint          = aws_db_instance.main.endpoint
-    db_username          = var.db_username
-    db_password          = var.db_password
-    jwt_secret           = var.jwt_secret
-    domain_name          = var.domain_name
-    s3_bucket            = aws_s3_bucket.content.id
-    cloudwatch_log_group = aws_cloudwatch_log_group.app.name
-    internal_api_key     = random_password.internal_api_key.result
-    cognito_user_pool_id = aws_cognito_user_pool.main.id
-    cognito_client_id    = aws_cognito_user_pool_client.spa.id
+    region                          = var.aws_region
+    account_id                      = data.aws_caller_identity.current.account_id
+    ecr_repo_url                    = aws_ecr_repository.app.repository_url
+    db_endpoint                     = aws_db_instance.main.endpoint
+    db_username                     = var.db_username
+    db_password                     = var.db_password
+    jwt_secret                      = var.jwt_secret
+    domain_name                     = var.domain_name
+    s3_bucket                       = aws_s3_bucket.content.id
+    cloudwatch_log_group            = aws_cloudwatch_log_group.app.name
+    internal_api_key                = random_password.internal_api_key.result
+    cognito_user_pool_id            = aws_cognito_user_pool.main.id
+    cognito_client_id               = aws_cognito_user_pool_client.spa.id
     encryption_key                  = var.encryption_key
     stripe_secret_key               = var.stripe_secret_key
     stripe_webhook_secret           = var.stripe_webhook_secret
