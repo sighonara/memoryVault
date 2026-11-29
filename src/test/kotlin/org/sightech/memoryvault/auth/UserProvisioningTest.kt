@@ -36,7 +36,7 @@ class UserProvisioningTest {
     fun `first login auto-provisions user with FREE tier and VIEWER role`() {
         val email = "newuser@example.com"
         every { tokenValidator.validate(any()) } returns CognitoClaims(email, "VIEWER")
-        every { userRepository.findByEmailAndDeletedAtIsNull(email) } returns null
+        every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email) } returns null
 
         val userSlot = slot<User>()
         every { userRepository.save(capture(userSlot)) } answers { userSlot.captured }
@@ -57,7 +57,7 @@ class UserProvisioningTest {
         val email = "existing@example.com"
         val existing = User(email = email, displayName = "Existing", role = UserRole.VIEWER)
         every { tokenValidator.validate(any()) } returns CognitoClaims(email, "VIEWER")
-        every { userRepository.findByEmailAndDeletedAtIsNull(email) } returns existing
+        every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email) } returns existing
 
         val request = MockHttpServletRequest()
         request.addHeader("Authorization", "Bearer sometoken")
