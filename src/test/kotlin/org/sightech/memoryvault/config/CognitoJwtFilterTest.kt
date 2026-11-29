@@ -12,8 +12,14 @@ import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.core.context.SecurityContextHolder
 import java.util.UUID
+import io.mockk.verify
+import org.springframework.dao.DataIntegrityViolationException
+import java.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class CognitoJwtFilterTest {
 
@@ -34,10 +40,11 @@ class CognitoJwtFilterTest {
         val user = mockk<User> {
             every { id } returns userId
             every { role } returns UserRole.OWNER
+            every { deletedAt } returns null
         }
 
         every { tokenValidator.validate("valid-token") } returns CognitoClaims("test@example.com")
-        every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull("test@example.com") } returns user
+        every { userRepository.findByEmailIgnoreCase("test@example.com") } returns user
 
         val request = MockHttpServletRequest()
         request.addHeader("Authorization", "Bearer valid-token")
@@ -52,9 +59,10 @@ class CognitoJwtFilterTest {
         val user = mockk<User> {
             every { id } returns UUID.randomUUID()
             every { role } returns dbRole
+            every { deletedAt } returns null
         }
         every { tokenValidator.validate("valid-token") } returns CognitoClaims("test@example.com")
-        every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull("test@example.com") } returns user
+        every { userRepository.findByEmailIgnoreCase("test@example.com") } returns user
 
         val request = MockHttpServletRequest()
         request.addHeader("Authorization", "Bearer valid-token")
@@ -95,7 +103,7 @@ class CognitoJwtFilterTest {
     fun `auto-provisions and authenticates when user not found`() {
         val newUser = User(email = "ghost@example.com", displayName = "ghost", role = UserRole.VIEWER)
         every { tokenValidator.validate("valid-token") } returns CognitoClaims("ghost@example.com")
-        every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull("ghost@example.com") } returns null
+        every { userRepository.findByEmailIgnoreCase("ghost@example.com") } returns null
         every { userRepository.save(any<User>()) } returns newUser
 
         val request = MockHttpServletRequest()
@@ -105,5 +113,83 @@ class CognitoJwtFilterTest {
 
         val auth = SecurityContextHolder.getContext().authentication
         assertEquals(newUser.id.toString(), auth?.principal)
+    }
+
+    private fun inactiveUser() = User(
+        email = "gone@example.com", displayName = "gone", role = UserRole.VIEWER, deletedAt = Instant.now()
+    )
+
+    @Test
+    fun `deactivated user gets 403 and is not provisioned`() {
+        val gone = inactiveUser()
+        every { tokenValidator.validate("valid-token") } returns CognitoClaims("gone@example.com")
+        every { userRepository.findByEmailIgnoreCase("gone@example.com") } returns gone
+
+        val request = MockHttpServletRequest()
+        request.addHeader("Authorization", "Bearer valid-token")
+        val response = MockHttpServletResponse()
+
+        filter.doFilter(request, response, filterChain)
+
+        assertEquals(403, response.status)
+        assertEquals("""{"error":"account_inactive"}""", response.contentAsString)
+        assertTrue(response.contentType!!.startsWith("application/json"))
+        verify(exactly = 0) { filterChain.doFilter(any(), any()) }
+        verify(exactly = 0) { userRepository.save(any<User>()) }
+        assertNull(SecurityContextHolder.getContext().authentication)
+    }
+
+    @Test
+    fun `concurrent provision that finds an active row authenticates as that row`() {
+        val winner = User(email = "race@example.com", displayName = "race", role = UserRole.VIEWER)
+        every { tokenValidator.validate("valid-token") } returns CognitoClaims("race@example.com")
+        every { userRepository.findByEmailIgnoreCase("race@example.com") } returnsMany listOf(null, winner)
+        every { userRepository.save(any<User>()) } throws DataIntegrityViolationException("duplicate")
+
+        val request = MockHttpServletRequest()
+        request.addHeader("Authorization", "Bearer valid-token")
+        val response = MockHttpServletResponse()
+
+        filter.doFilter(request, response, filterChain)
+
+        assertEquals(winner.id.toString(), SecurityContextHolder.getContext().authentication!!.principal)
+        verify(exactly = 1) { filterChain.doFilter(any(), any()) }
+        assertEquals(200, response.status)
+    }
+
+    @Test
+    fun `concurrent provision that finds a deactivated row gets 403`() {
+        val gone = inactiveUser()
+        every { tokenValidator.validate("valid-token") } returns CognitoClaims("gone@example.com")
+        every { userRepository.findByEmailIgnoreCase("gone@example.com") } returnsMany listOf(null, gone)
+        every { userRepository.save(any<User>()) } throws DataIntegrityViolationException("duplicate")
+
+        val request = MockHttpServletRequest()
+        request.addHeader("Authorization", "Bearer valid-token")
+        val response = MockHttpServletResponse()
+
+        filter.doFilter(request, response, filterChain)
+
+        assertEquals(403, response.status)
+        assertEquals("""{"error":"account_inactive"}""", response.contentAsString)
+        verify(exactly = 0) { filterChain.doFilter(any(), any()) }
+        assertNull(SecurityContextHolder.getContext().authentication)
+    }
+
+    @Test
+    fun `concurrent provision with no row on re-fetch propagates the original exception`() {
+        val original = DataIntegrityViolationException("duplicate")
+        every { tokenValidator.validate("valid-token") } returns CognitoClaims("nobody@example.com")
+        every { userRepository.findByEmailIgnoreCase("nobody@example.com") } returns null
+        every { userRepository.save(any<User>()) } throws original
+
+        val request = MockHttpServletRequest()
+        request.addHeader("Authorization", "Bearer valid-token")
+
+        val thrown = assertFailsWith<DataIntegrityViolationException> {
+            filter.doFilter(request, MockHttpServletResponse(), filterChain)
+        }
+        assertSame(original, thrown)
+        verify(exactly = 0) { filterChain.doFilter(any(), any()) }
     }
 }

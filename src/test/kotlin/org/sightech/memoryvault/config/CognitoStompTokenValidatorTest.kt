@@ -2,6 +2,7 @@ package org.sightech.memoryvault.config
 
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import org.junit.jupiter.api.Test
 import org.sightech.memoryvault.auth.entity.User
 import org.sightech.memoryvault.auth.repository.UserRepository
@@ -29,6 +30,14 @@ class CognitoStompTokenValidatorTest {
     fun `returns null when token invalid`() {
         every { cognitoTokenValidator.validate("bad") } returns null
         assertNull(validator.validate("bad"))
+    }
+
+    @Test
+    fun `deactivated user STOMP token is rejected`() {
+        every { cognitoTokenValidator.validate("token") } returns CognitoClaims("gone@example.com")
+        every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull("gone@example.com") } returns null
+        assertNull(validator.validate("token"))
+        verify(exactly = 0) { userRepository.save(any<User>()) }
     }
 
     @Test

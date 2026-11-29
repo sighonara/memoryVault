@@ -8,6 +8,7 @@ import java.util.UUID
 interface UserRepository : JpaRepository<User, UUID> {
     fun findByEmailAndDeletedAtIsNull(email: String): User?
     fun findByEmailIgnoreCaseAndDeletedAtIsNull(email: String): User?
+    fun findByEmailIgnoreCase(email: String): User?
     fun findByIdAndDeletedAtIsNull(id: UUID): User?
     fun findAllByTierAndDeletedAtIsNull(tier: Tier): List<User>
     fun findByStripeCustomerIdAndDeletedAtIsNull(stripeCustomerId: String): User?

@@ -35,8 +35,15 @@ class CognitoJwtFilter(
                 log.warn("Token validation returned null for {} {}", request.method, request.requestURI)
             }
             if (claims != null) {
-                val user = userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(claims.email)
+                val user = userRepository.findByEmailIgnoreCase(claims.email)
                     ?: provisionUser(claims.email)
+                if (user.deletedAt != null) {
+                    log.warn("Inactive account login refused userId={}", user.id)
+                    response.status = HttpServletResponse.SC_FORBIDDEN
+                    response.contentType = "application/json"
+                    response.writer.write("""{"error":"account_inactive"}""")
+                    return
+                }
                 val authorities = listOf(SimpleGrantedAuthority("ROLE_${user.role.name}"))
                 val auth = UsernamePasswordAuthenticationToken(user.id.toString(), null, authorities)
                 SecurityContextHolder.getContext().authentication = auth
@@ -56,7 +63,7 @@ class CognitoJwtFilter(
             user
         } catch (ex: org.springframework.dao.DataIntegrityViolationException) {
             log.info("Concurrent provision for email={}, fetching existing row", email)
-            userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email) ?: throw ex
+            userRepository.findByEmailIgnoreCase(email) ?: throw ex
         }
     }
 }

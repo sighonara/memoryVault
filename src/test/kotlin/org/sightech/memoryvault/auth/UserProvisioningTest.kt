@@ -36,7 +36,7 @@ class UserProvisioningTest {
     fun `first login auto-provisions user with FREE tier and VIEWER role`() {
         val email = "newuser@example.com"
         every { tokenValidator.validate(any()) } returns CognitoClaims(email)
-        every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email) } returns null
+        every { userRepository.findByEmailIgnoreCase(email) } returns null
 
         val userSlot = slot<User>()
         every { userRepository.save(capture(userSlot)) } answers { userSlot.captured }
@@ -56,7 +56,7 @@ class UserProvisioningTest {
     fun `provisioned user is VIEWER regardless of any role in the token`() {
         val email = "claimsowner@example.com"
         every { tokenValidator.validate(any()) } returns CognitoClaims(email)
-        every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email) } returns null
+        every { userRepository.findByEmailIgnoreCase(email) } returns null
 
         val userSlot = slot<User>()
         every { userRepository.save(capture(userSlot)) } answers { userSlot.captured }
@@ -75,7 +75,7 @@ class UserProvisioningTest {
     fun `provisioning matches an existing user regardless of email case`() {
         val existing = User(email = "Owner@Example.com", displayName = "Owner", role = UserRole.OWNER)
         every { tokenValidator.validate(any()) } returns CognitoClaims("owner@example.com")
-        every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull("owner@example.com") } returns existing
+        every { userRepository.findByEmailIgnoreCase("owner@example.com") } returns existing
 
         val request = MockHttpServletRequest()
         request.addHeader("Authorization", "Bearer sometoken")
@@ -96,7 +96,7 @@ class UserProvisioningTest {
         val email = "existing@example.com"
         val existing = User(email = email, displayName = "Existing", role = UserRole.VIEWER)
         every { tokenValidator.validate(any()) } returns CognitoClaims(email)
-        every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email) } returns existing
+        every { userRepository.findByEmailIgnoreCase(email) } returns existing
 
         val request = MockHttpServletRequest()
         request.addHeader("Authorization", "Bearer sometoken")
