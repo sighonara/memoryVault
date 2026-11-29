@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Component
 import java.net.URL
 
-data class CognitoClaims(val email: String, val role: String)
+data class CognitoClaims(val email: String)
 
 @Component
 @Profile("aws")
@@ -71,8 +71,6 @@ class CognitoTokenValidator(
             log.warn("Cognito token rejected: email claim missing")
             return null
         }
-        // role is retained for compatibility only; authorization uses the database role.
-        val role = claims.getStringClaim("custom:role") ?: "VIEWER"
-        return CognitoClaims(email, role)
+        return CognitoClaims(email)
     }
 }

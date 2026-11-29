@@ -21,7 +21,7 @@ class User(
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    val role: UserRole = UserRole.OWNER,
+    val role: UserRole = UserRole.VIEWER,
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

@@ -35,7 +35,7 @@ class UserProvisioningTest {
     @Test
     fun `first login auto-provisions user with FREE tier and VIEWER role`() {
         val email = "newuser@example.com"
-        every { tokenValidator.validate(any()) } returns CognitoClaims(email, "VIEWER")
+        every { tokenValidator.validate(any()) } returns CognitoClaims(email)
         every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email) } returns null
 
         val userSlot = slot<User>()
@@ -53,10 +53,49 @@ class UserProvisioningTest {
     }
 
     @Test
+    fun `provisioned user is VIEWER regardless of any role in the token`() {
+        val email = "claimsowner@example.com"
+        every { tokenValidator.validate(any()) } returns CognitoClaims(email)
+        every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email) } returns null
+
+        val userSlot = slot<User>()
+        every { userRepository.save(capture(userSlot)) } answers { userSlot.captured }
+
+        val request = MockHttpServletRequest()
+        request.addHeader("Authorization", "Bearer sometoken")
+
+        filter.doFilter(request, MockHttpServletResponse(), filterChain)
+
+        assertEquals(UserRole.VIEWER, userSlot.captured.role)
+        val authorities = SecurityContextHolder.getContext().authentication!!.authorities.map { it.authority }
+        assertEquals(listOf("ROLE_VIEWER"), authorities)
+    }
+
+    @Test
+    fun `provisioning matches an existing user regardless of email case`() {
+        val existing = User(email = "Owner@Example.com", displayName = "Owner", role = UserRole.OWNER)
+        every { tokenValidator.validate(any()) } returns CognitoClaims("owner@example.com")
+        every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull("owner@example.com") } returns existing
+
+        val request = MockHttpServletRequest()
+        request.addHeader("Authorization", "Bearer sometoken")
+
+        filter.doFilter(request, MockHttpServletResponse(), filterChain)
+
+        verify(exactly = 0) { userRepository.save(any()) }
+        assertEquals(existing.id.toString(), SecurityContextHolder.getContext().authentication!!.principal)
+    }
+
+    @Test
+    fun `User default role is VIEWER`() {
+        assertEquals(UserRole.VIEWER, User(email = "a@b.c", displayName = "a").role)
+    }
+
+    @Test
     fun `existing user is not re-provisioned`() {
         val email = "existing@example.com"
         val existing = User(email = email, displayName = "Existing", role = UserRole.VIEWER)
-        every { tokenValidator.validate(any()) } returns CognitoClaims(email, "VIEWER")
+        every { tokenValidator.validate(any()) } returns CognitoClaims(email)
         every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(email) } returns existing
 
         val request = MockHttpServletRequest()

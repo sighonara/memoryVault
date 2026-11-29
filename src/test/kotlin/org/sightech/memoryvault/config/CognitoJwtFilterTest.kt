@@ -36,7 +36,7 @@ class CognitoJwtFilterTest {
             every { role } returns UserRole.OWNER
         }
 
-        every { tokenValidator.validate("valid-token") } returns CognitoClaims("test@example.com", "OWNER")
+        every { tokenValidator.validate("valid-token") } returns CognitoClaims("test@example.com")
         every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull("test@example.com") } returns user
 
         val request = MockHttpServletRequest()
@@ -48,12 +48,12 @@ class CognitoJwtFilterTest {
         assertEquals(userId.toString(), auth.principal)
     }
 
-    private fun authoritiesFor(tokenRole: String, dbRole: UserRole): List<String> {
+    private fun authoritiesFor(dbRole: UserRole): List<String> {
         val user = mockk<User> {
             every { id } returns UUID.randomUUID()
             every { role } returns dbRole
         }
-        every { tokenValidator.validate("valid-token") } returns CognitoClaims("test@example.com", tokenRole)
+        every { tokenValidator.validate("valid-token") } returns CognitoClaims("test@example.com")
         every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull("test@example.com") } returns user
 
         val request = MockHttpServletRequest()
@@ -64,13 +64,13 @@ class CognitoJwtFilterTest {
     }
 
     @Test
-    fun `role comes from the database row when the token claims OWNER but the row is VIEWER`() {
-        assertEquals(listOf("ROLE_VIEWER"), authoritiesFor("OWNER", UserRole.VIEWER))
+    fun `authorities come from the database row when the row is VIEWER`() {
+        assertEquals(listOf("ROLE_VIEWER"), authoritiesFor(UserRole.VIEWER))
     }
 
     @Test
-    fun `role comes from the database row when the token claims VIEWER but the row is OWNER`() {
-        assertEquals(listOf("ROLE_OWNER"), authoritiesFor("VIEWER", UserRole.OWNER))
+    fun `authorities come from the database row when the row is OWNER`() {
+        assertEquals(listOf("ROLE_OWNER"), authoritiesFor(UserRole.OWNER))
     }
 
     @Test
@@ -94,7 +94,7 @@ class CognitoJwtFilterTest {
     @Test
     fun `auto-provisions and authenticates when user not found`() {
         val newUser = User(email = "ghost@example.com", displayName = "ghost", role = UserRole.VIEWER)
-        every { tokenValidator.validate("valid-token") } returns CognitoClaims("ghost@example.com", "VIEWER")
+        every { tokenValidator.validate("valid-token") } returns CognitoClaims("ghost@example.com")
         every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull("ghost@example.com") } returns null
         every { userRepository.save(any<User>()) } returns newUser
 

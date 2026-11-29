@@ -36,7 +36,7 @@ class CognitoJwtFilter(
             }
             if (claims != null) {
                 val user = userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(claims.email)
-                    ?: provisionUser(claims.email, claims.role)
+                    ?: provisionUser(claims.email)
                 val authorities = listOf(SimpleGrantedAuthority("ROLE_${user.role.name}"))
                 val auth = UsernamePasswordAuthenticationToken(user.id.toString(), null, authorities)
                 SecurityContextHolder.getContext().authentication = auth
@@ -45,15 +45,14 @@ class CognitoJwtFilter(
         filterChain.doFilter(request, response)
     }
 
-    private fun provisionUser(email: String, roleHint: String): User {
-        val role = runCatching { UserRole.valueOf(roleHint) }.getOrDefault(UserRole.VIEWER)
+    private fun provisionUser(email: String): User {
         return try {
             val user = userRepository.save(User(
                 email = email,
                 displayName = email.substringBefore("@"),
-                role = role
+                role = UserRole.VIEWER
             ))
-            log.info("Auto-provisioned user email={} role={}", email, role)
+            log.info("Auto-provisioned user email={} role={}", email, UserRole.VIEWER)
             user
         } catch (ex: org.springframework.dao.DataIntegrityViolationException) {
             log.info("Concurrent provision for email={}, fetching existing row", email)

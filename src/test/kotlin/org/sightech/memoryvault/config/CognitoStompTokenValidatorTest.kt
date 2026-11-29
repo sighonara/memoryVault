@@ -18,7 +18,7 @@ class CognitoStompTokenValidatorTest {
     @Test
     fun `returns principal with user ID when token valid`() {
         val userId = UUID.randomUUID()
-        every { cognitoTokenValidator.validate("token") } returns CognitoClaims("test@example.com", "OWNER")
+        every { cognitoTokenValidator.validate("token") } returns CognitoClaims("test@example.com")
         every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull("test@example.com") } returns mockk<User> {
             every { id } returns userId
         }
@@ -33,7 +33,7 @@ class CognitoStompTokenValidatorTest {
 
     @Test
     fun `returns null when user not in database or soft-deleted`() {
-        every { cognitoTokenValidator.validate("token") } returns CognitoClaims("unknown@example.com", "VIEWER")
+        every { cognitoTokenValidator.validate("token") } returns CognitoClaims("unknown@example.com")
         every { userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull("unknown@example.com") } returns null
         assertNull(validator.validate("token"))
     }
