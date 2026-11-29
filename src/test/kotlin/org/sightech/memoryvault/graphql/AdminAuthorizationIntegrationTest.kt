@@ -1,7 +1,22 @@
 package org.sightech.memoryvault.graphql
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.sightech.memoryvault.auth.entity.Tier
+import org.sightech.memoryvault.auth.entity.User
+import org.sightech.memoryvault.auth.entity.UserRole
+import org.sightech.memoryvault.auth.repository.UserRepository
 import org.sightech.memoryvault.auth.service.JwtService
+import org.sightech.memoryvault.config.AuthorizationDenialLogger
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
@@ -40,6 +55,9 @@ class AdminAuthorizationIntegrationTest {
 
     @Autowired
     lateinit var jwtService: JwtService
+
+    @Autowired
+    lateinit var userRepository: UserRepository
 
     @LocalServerPort
     var localPort: Int = 0
@@ -102,5 +120,89 @@ class AdminAuthorizationIntegrationTest {
     fun `viewer can still use own data`() {
         viewer().document("{ bookmarks { id } }").execute().errors().verify()
         viewer().document("{ jobs(limit: 5) { id } }").execute().errors().verify()
+    }
+
+    private fun newTarget(): User = userRepository.save(
+        User(
+            email = "target-${UUID.randomUUID()}@test.local",
+            displayName = "Target",
+            role = UserRole.VIEWER
+        )
+    )
+
+    @Test
+    fun `viewer is forbidden from adminUsers`() {
+        val response = viewer().document("{ adminUsers { id } }").execute()
+        response.errors().satisfy { assert(it[0].errorType == ErrorType.FORBIDDEN) }
+    }
+
+    @Test
+    fun `viewer is forbidden from adminSetUserTier`() {
+        val target = newTarget()
+        viewer().document("""mutation { adminSetUserTier(userId: "${target.id}", tier: "PRO") }""").execute()
+            .errors().satisfy { assert(it[0].errorType == ErrorType.FORBIDDEN) }
+        assertEquals(Tier.FREE, userRepository.findById(target.id).get().tier)
+    }
+
+    @Test
+    fun `viewer is forbidden from adminSetUserActive`() {
+        val target = newTarget()
+        viewer().document("""mutation { adminSetUserActive(userId: "${target.id}", active: false) }""").execute()
+            .errors().satisfy { assert(it[0].errorType == ErrorType.FORBIDDEN) }
+        assertNull(userRepository.findById(target.id).get().deletedAt)
+    }
+
+    @Test
+    fun `owner can list users and set a tier`() {
+        owner().document("{ adminUsers { id email } }").execute()
+            .errors().verify()
+            .path("adminUsers[0].id").hasValue()
+
+        val target = newTarget()
+        owner().document("""mutation { adminSetUserTier(userId: "${target.id}", tier: "PREMIUM") }""").execute()
+            .errors().verify()
+            .path("adminSetUserTier").entity(Boolean::class.java).isEqualTo(true)
+        assertEquals(Tier.PREMIUM,userRepository.findById(target.id).get().tier)
+    }
+
+    @Test
+    fun `owner cannot deactivate their own account`() {
+        val ownId = "00000000-0000-0000-0000-000000000001"
+        owner().document("""mutation { adminSetUserActive(userId: "$ownId", active: false) }""").execute()
+            .errors().satisfy {
+                assert(it[0].errorType == ErrorType.BAD_REQUEST)
+                assert(it[0].message == "You cannot deactivate your own account")
+            }
+        assertNull(userRepository.findById(UUID.fromString(ownId)).get().deletedAt)
+    }
+
+    @Test
+    fun `owner can deactivate another user`() {
+        val target = newTarget()
+        owner().document("""mutation { adminSetUserActive(userId: "${target.id}", active: false) }""").execute()
+            .errors().verify()
+            .path("adminSetUserActive").entity(Boolean::class.java).isEqualTo(true)
+        assertNotNull(userRepository.findById(target.id).get().deletedAt)
+    }
+
+    @Test
+    fun `denied call logs one warning with the principal and no arguments`() {
+        val logger = LoggerFactory.getLogger(AuthorizationDenialLogger::class.java) as Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
+        try {
+            val viewerId = UUID.randomUUID()
+            val target = newTarget()
+            testerFor(jwtService.generateToken(viewerId, "v2@test.local", "VIEWER"))
+                .document("""mutation { adminSetUserTier(userId: "${target.id}", tier: "PRO") }""").execute()
+                .errors().satisfy { assert(it[0].errorType == ErrorType.FORBIDDEN) }
+
+            val warnings = appender.list.filter { it.level == Level.WARN && it.formattedMessage.contains(viewerId.toString()) }
+            assertEquals(1, warnings.size)
+            assertTrue(warnings[0].formattedMessage.contains("AdminUserResolver.adminSetUserTier"))
+            assertFalse(warnings[0].formattedMessage.contains(target.id.toString()))
+        } finally {
+            logger.detachAppender(appender)
+        }
     }
 }

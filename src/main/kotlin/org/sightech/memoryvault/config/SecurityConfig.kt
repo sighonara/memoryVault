@@ -2,6 +2,9 @@ package org.sightech.memoryvault.config
 
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.security.authorization.AuthorizationEventPublisher
+import org.springframework.security.authorization.SpringAuthorizationEventPublisher
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import jakarta.servlet.DispatcherType
@@ -94,7 +97,11 @@ class SecurityConfig(
     }
 
     @Bean
-    fun passwordEncoder() = BCryptPasswordEncoder()
+    fun authorizationEventPublisher(publisher: ApplicationEventPublisher): AuthorizationEventPublisher =
+        SpringAuthorizationEventPublisher(publisher)
+
+    @Bean
+    fun passwordEncoder()= BCryptPasswordEncoder()
 
     @Bean
     fun corsConfigurationSource(): CorsConfigurationSource {
