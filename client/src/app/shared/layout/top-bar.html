@@ -9,7 +9,9 @@
     <a mat-button routerLink="/reader" routerLinkActive="active-link">Reader</a>
     <a mat-button routerLink="/bookmarks" routerLinkActive="active-link">Bookmarks</a>
     <a mat-button routerLink="/youtube" routerLinkActive="active-link">YouTube</a>
-    <a mat-button routerLink="/admin" routerLinkActive="active-link">Admin</a>
+    @if (isOwner()) {
+      <a mat-button routerLink="/admin" routerLinkActive="active-link">Admin</a>
+    }
   </nav>
 
   <span class="spacer"></span>

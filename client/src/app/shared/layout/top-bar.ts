@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { AuthService } from '../../auth/auth.service';
 import { WebSocketService } from '../../core/services/websocket.service';
+import { TierService } from '../../core/services/tier.service';
 
 @Component({
   selector: 'app-top-bar',
@@ -29,6 +30,10 @@ export class TopBarComponent {
   private router = inject(Router);
   private ws = inject(WebSocketService);
 
+  private tierService = inject(TierService);
+
+  readonly isOwner = this.tierService.isOwner;
+
   searchQuery = '';
 
   onSearch(): void {
@@ -40,6 +45,7 @@ export class TopBarComponent {
   logout(): void {
     this.ws.disconnect();
     this.authService.logout();
+    this.tierService.clear();
     this.router.navigate(['/login']);
   }
 }

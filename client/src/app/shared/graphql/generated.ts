@@ -19,6 +19,17 @@ export type Scalars = {
   UUID: { input: any; output: any; }
 };
 
+export type AdminUserView = {
+  __typename?: 'AdminUserView';
+  createdAt: Scalars['Instant']['output'];
+  displayName: Scalars['String']['output'];
+  email: Scalars['String']['output'];
+  id: Scalars['UUID']['output'];
+  role: Scalars['String']['output'];
+  subscriptionStatus?: Maybe<Scalars['String']['output']>;
+  tier: Scalars['String']['output'];
+};
+
 export type BackupProvider = {
   __typename?: 'BackupProvider';
   createdAt: Scalars['Instant']['output'];
@@ -237,6 +248,8 @@ export type Mutation = {
   addCategory: FeedCategory;
   addFeed: Feed;
   addYoutubeList: YoutubeListAddResult;
+  adminSetUserActive: Scalars['Boolean']['output'];
+  adminSetUserTier: Scalars['Boolean']['output'];
   commitIngest: CommitResult;
   createFolder: Folder;
   deleteBackupProvider: Scalars['Boolean']['output'];
@@ -295,6 +308,18 @@ export type MutationAddFeedArgs = {
 
 export type MutationAddYoutubeListArgs = {
   url: Scalars['String']['input'];
+};
+
+
+export type MutationAdminSetUserActiveArgs = {
+  active: Scalars['Boolean']['input'];
+  userId: Scalars['UUID']['input'];
+};
+
+
+export type MutationAdminSetUserTierArgs = {
+  tier: Scalars['String']['input'];
+  userId: Scalars['UUID']['input'];
 };
 
 
@@ -446,6 +471,7 @@ export type MutationUpdateUserPreferencesArgs = {
 
 export type Query = {
   __typename?: 'Query';
+  adminUsers: Array<AdminUserView>;
   backupProviders: Array<BackupProvider>;
   backupStats: BackupStats;
   bookmarks: Array<Bookmark>;
@@ -461,13 +487,21 @@ export type Query = {
   folders: Array<Folder>;
   jobs: Array<SyncJob>;
   logs: Array<LogEntry>;
+  me: UserProfile;
   pendingIngests: Array<IngestPreview>;
   search: Array<SearchResult>;
   stats: SystemStats;
+  subscription?: Maybe<SubscriptionInfo>;
   userPreferences: UserPreferences;
   videoStatus?: Maybe<Video>;
   videos: Array<Video>;
   youtubeLists: Array<YoutubeListWithStats>;
+};
+
+
+export type QueryAdminUsersArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  offset?: InputMaybe<Scalars['Int']['input']>;
 };
 
 
@@ -549,6 +583,14 @@ export type SearchResult = {
   url?: Maybe<Scalars['String']['output']>;
 };
 
+export type SubscriptionInfo = {
+  __typename?: 'SubscriptionInfo';
+  billingInterval: Scalars['String']['output'];
+  gracePeriodEndsAt?: Maybe<Scalars['Instant']['output']>;
+  status: Scalars['String']['output'];
+  tier: Scalars['String']['output'];
+};
+
 export type SyncJob = {
   __typename?: 'SyncJob';
   completedAt?: Maybe<Scalars['Instant']['output']>;
@@ -580,7 +622,7 @@ export type SystemStats = {
   lastFeedSync?: Maybe<Scalars['Instant']['output']>;
   lastYoutubeSync?: Maybe<Scalars['Instant']['output']>;
   removedVideoCount: Scalars['Int']['output'];
-  storageUsedBytes: Scalars['Float']['output'];
+  storageUsedBytes?: Maybe<Scalars['Float']['output']>;
   tagCount: Scalars['Int']['output'];
   unreadFeedItemCount: Scalars['Int']['output'];
   videoCount: Scalars['Int']['output'];
@@ -599,6 +641,15 @@ export type UserPreferences = {
   __typename?: 'UserPreferences';
   sortOrder: Scalars['String']['output'];
   viewMode: Scalars['String']['output'];
+};
+
+export type UserProfile = {
+  __typename?: 'UserProfile';
+  displayName: Scalars['String']['output'];
+  email: Scalars['String']['output'];
+  id: Scalars['UUID']['output'];
+  role: Scalars['String']['output'];
+  tier: Scalars['String']['output'];
 };
 
 export type Video = {
@@ -665,7 +716,7 @@ export type GetLogsQuery = { __typename?: 'Query', logs: Array<{ __typename?: 'L
 export type GetAdminStatsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetAdminStatsQuery = { __typename?: 'Query', stats: { __typename?: 'SystemStats', bookmarkCount: number, feedCount: number, feedItemCount: number, unreadFeedItemCount: number, youtubeListCount: number, videoCount: number, downloadedVideoCount: number, removedVideoCount: number, tagCount: number, storageUsedBytes: number, lastFeedSync?: any | null, lastYoutubeSync?: any | null, feedsWithFailures: number, youtubeListsWithFailures: number } };
+export type GetAdminStatsQuery = { __typename?: 'Query', stats: { __typename?: 'SystemStats', bookmarkCount: number, feedCount: number, feedItemCount: number, unreadFeedItemCount: number, youtubeListCount: number, videoCount: number, downloadedVideoCount: number, removedVideoCount: number, tagCount: number, storageUsedBytes?: number | null, lastFeedSync?: any | null, lastYoutubeSync?: any | null, feedsWithFailures: number, youtubeListsWithFailures: number } };
 
 export type GetCostsQueryVariables = Exact<{
   months?: InputMaybe<Scalars['Int']['input']>;

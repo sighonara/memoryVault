@@ -42,7 +42,6 @@ export class CognitoAuthService {
             token: idToken.getJwtToken(),
             email: payload['email'],
             displayName: payload['email'],
-            role: payload['custom:role'] ?? 'VIEWER',
           });
           subscriber.complete();
         },

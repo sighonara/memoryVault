@@ -8,7 +8,8 @@ export interface LoginResponse {
   token: string;
   email: string;
   displayName: string;
-  role: string;
+  /** Informational only; the signed-in role comes from `/api/me`. */
+  role?: string;
 }
 
 @Injectable({ providedIn: 'root' })

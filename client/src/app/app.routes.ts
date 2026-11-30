@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './auth/auth.guard';
+import { ownerGuard } from './auth/owner.guard';
 import { AppLayoutComponent } from './shared/layout/app-layout';
 
 export const routes: Routes = [
@@ -31,6 +32,7 @@ export const routes: Routes = [
       },
       {
         path: 'admin',
+        canActivate: [ownerGuard],
         loadComponent: () => import('./admin/admin').then(m => m.AdminComponent)
       },
       {

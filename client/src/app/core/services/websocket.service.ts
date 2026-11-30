@@ -1,7 +1,9 @@
 import { Injectable, inject, OnDestroy } from '@angular/core';
 import { RxStomp } from '@stomp/rx-stomp';
-import { Observable, Subject, filter, map } from 'rxjs';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { NEVER, Observable, Subject, distinctUntilChanged, filter, map, switchMap } from 'rxjs';
 import { AuthService } from '../../auth/auth.service';
+import { TierService } from './tier.service';
 
 export interface VaultSignal {
   eventType: string;
@@ -15,6 +17,11 @@ export class WebSocketService implements OnDestroy {
   private authService = inject(AuthService);
   private rxStomp: RxStomp | null = null;
   private destroy$ = new Subject<void>();
+  private userId$ = toObservable(inject(TierService).profile).pipe(
+    map((profile) => profile?.id ?? null),
+    filter((id): id is string => !!id),
+    distinctUntilChanged()
+  );
 
   connect(): void {
     if (this.rxStomp) return;
@@ -47,11 +54,14 @@ export class WebSocketService implements OnDestroy {
    * Returns an Observable of VaultSignal for that topic.
    */
   on(topicSuffix: string): Observable<VaultSignal> {
-    const topic = this.buildTopic(topicSuffix);
-    if (!this.rxStomp) {
-      return new Observable<VaultSignal>(); // empty if not connected
-    }
-    return this.rxStomp.watch(topic).pipe(
+    // Nothing is subscribed until the profile (and so the user id) has loaded.
+    return this.userId$.pipe(
+      switchMap((userId) => {
+        if (!this.rxStomp) {
+          return NEVER; // not connected
+        }
+        return this.rxStomp.watch(this.buildTopic(userId, topicSuffix));
+      }),
       map((message) => {
         try {
           return JSON.parse(message.body) as VaultSignal;
@@ -70,19 +80,7 @@ export class WebSocketService implements OnDestroy {
     this.disconnect();
   }
 
-  private getUserIdFromToken(): string | null {
-    const token = this.authService.getToken();
-    if (!token) return null;
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1]));
-      return payload.userId || null;
-    } catch {
-      return null;
-    }
-  }
-
-  private buildTopic(suffix: string): string {
-    const userId = this.getUserIdFromToken();
+  private buildTopic(userId: string, suffix: string): string {
     return `/topic/user/${userId}/${suffix}`;
   }
 

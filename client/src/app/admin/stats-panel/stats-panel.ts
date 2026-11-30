@@ -125,7 +125,8 @@ export class StatsPanelComponent {
   onRefreshCosts = output<void>();
   onCostMonthsChange = output<number>();
 
-  formatBytes(bytes: number): string {
+  formatBytes(bytes: number | null | undefined): string {
+    if (bytes === null || bytes === undefined) return '—';
     if (bytes === 0) return '0 B';
     const units = ['B', 'KB', 'MB', 'GB', 'TB'];
     const i = Math.floor(Math.log(bytes) / Math.log(1024));
