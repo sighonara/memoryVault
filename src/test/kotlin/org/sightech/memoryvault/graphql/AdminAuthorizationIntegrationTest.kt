@@ -162,7 +162,7 @@ class AdminAuthorizationIntegrationTest {
         owner().document("""mutation { adminSetUserTier(userId: "${target.id}", tier: "PREMIUM") }""").execute()
             .errors().verify()
             .path("adminSetUserTier").entity(Boolean::class.java).isEqualTo(true)
-        assertEquals(Tier.PREMIUM,userRepository.findById(target.id).get().tier)
+        assertEquals(Tier.PREMIUM, userRepository.findById(target.id).get().tier)
     }
 
     @Test
@@ -183,6 +183,22 @@ class AdminAuthorizationIntegrationTest {
             .errors().verify()
             .path("adminSetUserActive").entity(Boolean::class.java).isEqualTo(true)
         assertNotNull(userRepository.findById(target.id).get().deletedAt)
+    }
+
+    @Test
+    fun `unauthenticated request to a protected path logs no denial warning`() {
+        val logger = LoggerFactory.getLogger(AuthorizationDenialLogger::class.java) as Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
+        try {
+            val client = WebTestClient.bindToServer().baseUrl("http://localhost:$localPort").build()
+            client.get().uri("/api/some-protected-path").exchange().expectStatus().isUnauthorized
+            client.post().uri("/graphql").exchange().expectStatus().isUnauthorized
+
+            assertTrue(appender.list.none { it.formattedMessage.contains("Access denied") })
+        } finally {
+            logger.detachAppender(appender)
+        }
     }
 
     @Test

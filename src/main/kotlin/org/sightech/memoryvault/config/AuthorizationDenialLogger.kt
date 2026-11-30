@@ -13,13 +13,10 @@ class AuthorizationDenialLogger {
 
     @EventListener
     fun onDenied(event: AuthorizationDeniedEvent<*>) {
+        // Only method-security denials; HTTP filter denials (e.g. anonymous requests) are not logged here.
+        val source = event.source as? MethodInvocation ?: return
         val principal = runCatching { event.authentication.get()?.name }.getOrNull() ?: "unknown"
-        val source = event.source
-        val target = if (source is MethodInvocation) {
-            "${source.method.declaringClass.simpleName}.${source.method.name}"
-        } else {
-            source?.javaClass?.simpleName ?: "unknown"
-        }
+        val target = "${source.method.declaringClass.simpleName}.${source.method.name}"
         log.warn("Access denied principal={} target={}", principal, target)
     }
 }
