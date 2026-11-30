@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, of, share, tap } from 'rxjs';
+import { Observable, catchError, of, share, switchMap } from 'rxjs';
 import { UserProfile, Tier } from '../models/user-profile.model';
 
 @Injectable({ providedIn: 'root' })
@@ -12,6 +12,7 @@ export class TierService {
   readonly isOwner = computed(() => this.profile()?.role === 'OWNER');
 
   private loaded = false;
+  private generation = 0;
   private inFlight$: Observable<UserProfile | null> | null = null;
 
   /** Fetches the signed-in user's profile; concurrent calls share one request. */
@@ -29,6 +30,8 @@ export class TierService {
     this.profile.set(null);
     this.tier.set('FREE');
     this.loaded = false;
+    this.inFlight$ = null;
+    this.generation++;
   }
 
   isAtLeast(required: Tier): boolean {
@@ -38,14 +41,20 @@ export class TierService {
 
   private fetch(): Observable<UserProfile | null> {
     if (!this.inFlight$) {
+      const generation = this.generation;
+      // A response that arrives after clear() belongs to a previous session: drop it and ask again.
+      const isStale = () => generation !== this.generation;
       this.inFlight$ = this.http.get<UserProfile>('/api/me').pipe(
-        tap((p) => {
+        switchMap((p) => {
+          if (isStale()) return this.fetch();
           this.profile.set(p);
           this.tier.set(p.tier);
           this.loaded = true;
           this.inFlight$ = null;
+          return of<UserProfile | null>(p);
         }),
         catchError(() => {
+          if (isStale()) return this.fetch();
           this.profile.set(null);
           this.tier.set('FREE');
           this.inFlight$ = null;

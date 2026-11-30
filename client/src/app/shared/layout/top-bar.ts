@@ -45,7 +45,6 @@ export class TopBarComponent {
   logout(): void {
     this.ws.disconnect();
     this.authService.logout();
-    this.tierService.clear();
     this.router.navigate(['/login']);
   }
 }

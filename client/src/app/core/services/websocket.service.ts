@@ -1,7 +1,17 @@
 import { Injectable, inject, OnDestroy } from '@angular/core';
 import { RxStomp } from '@stomp/rx-stomp';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { NEVER, Observable, Subject, distinctUntilChanged, filter, map, switchMap } from 'rxjs';
+import {
+  BehaviorSubject,
+  NEVER,
+  Observable,
+  Subject,
+  combineLatest,
+  distinctUntilChanged,
+  filter,
+  map,
+  switchMap,
+} from 'rxjs';
 import { AuthService } from '../../auth/auth.service';
 import { TierService } from './tier.service';
 
@@ -15,22 +25,22 @@ export interface VaultSignal {
 @Injectable({ providedIn: 'root' })
 export class WebSocketService implements OnDestroy {
   private authService = inject(AuthService);
-  private rxStomp: RxStomp | null = null;
+  private client$ = new BehaviorSubject<RxStomp | null>(null);
   private destroy$ = new Subject<void>();
+  // Null is kept (not filtered) so a sign-out tears down subscriptions and a later sign-in re-creates them.
   private userId$ = toObservable(inject(TierService).profile).pipe(
     map((profile) => profile?.id ?? null),
-    filter((id): id is string => !!id),
     distinctUntilChanged()
   );
 
   connect(): void {
-    if (this.rxStomp) return;
+    if (this.client$.value) return;
 
     if (!this.authService.isAuthenticated()) return;
     const token = this.authService.getToken()!;
 
-    this.rxStomp = new RxStomp();
-    this.rxStomp.configure({
+    const rxStomp = new RxStomp();
+    rxStomp.configure({
       brokerURL: this.getWsUrl(),
       connectHeaders: {
         Authorization: `Bearer ${token}`,
@@ -39,13 +49,15 @@ export class WebSocketService implements OnDestroy {
       heartbeatOutgoing: 10000,
       reconnectDelay: 5000,
     });
-    this.rxStomp.activate();
+    rxStomp.activate();
+    this.client$.next(rxStomp);
   }
 
   disconnect(): void {
-    if (this.rxStomp) {
-      this.rxStomp.deactivate();
-      this.rxStomp = null;
+    const client = this.client$.value;
+    if (client) {
+      client.deactivate();
+      this.client$.next(null);
     }
   }
 
@@ -55,12 +67,13 @@ export class WebSocketService implements OnDestroy {
    */
   on(topicSuffix: string): Observable<VaultSignal> {
     // Nothing is subscribed until the profile (and so the user id) has loaded.
-    return this.userId$.pipe(
-      switchMap((userId) => {
-        if (!this.rxStomp) {
-          return NEVER; // not connected
+    // Re-evaluated whenever the user or the connection changes: no user or no client means no subscription.
+    return combineLatest([this.userId$, this.client$]).pipe(
+      switchMap(([userId, client]) => {
+        if (!userId || !client) {
+          return NEVER;
         }
-        return this.rxStomp.watch(this.buildTopic(userId, topicSuffix));
+        return client.watch(this.buildTopic(userId, topicSuffix));
       }),
       map((message) => {
         try {
