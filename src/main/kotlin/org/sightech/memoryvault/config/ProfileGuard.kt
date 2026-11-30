@@ -30,6 +30,12 @@ object ProfileGuard {
                 "Profiles 'local' and 'test' must not be combined with 'aws' or 'prod'; active profiles: $active"
             }
         }
+        if ("prod" in active) {
+            val secret = env.getProperty("memoryvault.billing.stripe-webhook-secret")
+            check(!secret.isNullOrBlank() && secret != "disabled" && secret.startsWith("whsec_")) {
+                "STRIPE_WEBHOOK_SECRET must be set to the Stripe webhook signing secret in production"
+            }
+        }
     }
 }
 
