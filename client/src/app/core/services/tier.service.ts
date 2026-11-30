@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, of, share, switchMap } from 'rxjs';
+import { Observable, catchError, defaultIfEmpty, of, share, switchMap } from 'rxjs';
 import { UserProfile, Tier } from '../models/user-profile.model';
 
 @Injectable({ providedIn: 'root' })
@@ -42,11 +42,20 @@ export class TierService {
   private fetch(): Observable<UserProfile | null> {
     if (!this.inFlight$) {
       const generation = this.generation;
-      // A response that arrives after clear() belongs to a previous session: drop it and ask again.
+      // A result that arrives after clear() belongs to a previous session: drop it and complete with
+      // null. It is never refetched here; the next ensureLoaded()/load() asks again.
       const isStale = () => generation !== this.generation;
       this.inFlight$ = this.http.get<UserProfile>('/api/me').pipe(
+        // The interceptor may end the request without a response (expired token); treat that as "no profile".
+        defaultIfEmpty(null as UserProfile | null),
         switchMap((p) => {
-          if (isStale()) return this.fetch();
+          if (isStale()) return of<UserProfile | null>(null);
+          if (!p) {
+            this.profile.set(null);
+            this.tier.set('FREE');
+            this.inFlight$ = null;
+            return of<UserProfile | null>(null);
+          }
           this.profile.set(p);
           this.tier.set(p.tier);
           this.loaded = true;
@@ -54,7 +63,7 @@ export class TierService {
           return of<UserProfile | null>(p);
         }),
         catchError(() => {
-          if (isStale()) return this.fetch();
+          if (isStale()) return of(null);
           this.profile.set(null);
           this.tier.set('FREE');
           this.inFlight$ = null;

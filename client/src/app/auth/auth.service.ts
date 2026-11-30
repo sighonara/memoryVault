@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
 import { ConfigService } from '../shared/config';
 import { CognitoAuthService } from './cognito-auth.service';
 import { TierService } from '../core/services/tier.service';
@@ -20,6 +20,9 @@ export class AuthService {
   private config = inject(ConfigService);
   private tierService = inject(TierService);
 
+  /** Emits whenever the stored credentials change (sign-out, expiry, rejected token, new sign-in). */
+  readonly sessionEnded$ = new Subject<void>();
+
   private get useCognito(): boolean {
     return this.config.useCognito;
   }
@@ -37,13 +40,18 @@ export class AuthService {
   /** Storing a token means a (new) sign-in: forget any cached profile from a previous session. */
   setToken(token: string): void {
     localStorage.setItem('auth_token', token);
-    this.tierService.clear();
+    this.resetSession();
   }
 
   /** Every sign-out path (logout, expiry, rejected token) ends here, so the cached profile is reset too. */
   clearToken(): void {
     localStorage.removeItem('auth_token');
+    this.resetSession();
+  }
+
+  private resetSession(): void {
     this.tierService.clear();
+    this.sessionEnded$.next();
   }
 
   logout(): void {

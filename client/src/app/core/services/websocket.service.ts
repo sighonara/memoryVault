@@ -11,6 +11,7 @@ import {
   filter,
   map,
   switchMap,
+  takeUntil,
 } from 'rxjs';
 import { AuthService } from '../../auth/auth.service';
 import { TierService } from './tier.service';
@@ -32,6 +33,11 @@ export class WebSocketService implements OnDestroy {
     map((profile) => profile?.id ?? null),
     distinctUntilChanged()
   );
+
+  constructor() {
+    // Any credential change closes the socket, so the next connect() carries the new token.
+    this.authService.sessionEnded$.pipe(takeUntil(this.destroy$)).subscribe(() => this.disconnect());
+  }
 
   connect(): void {
     if (this.client$.value) return;

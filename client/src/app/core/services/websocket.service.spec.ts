@@ -37,7 +37,7 @@ describe('WebSocketService', () => {
     TestBed.configureTestingModule({
       providers: [
         WebSocketService,
-        { provide: AuthService, useValue: { getToken: () => 'token', isAuthenticated: () => true } },
+        { provide: AuthService, useValue: { getToken: () => 'token', isAuthenticated: () => true, sessionEnded$: new Subject<void>() } },
         { provide: TierService, useValue: { profile } },
       ],
     });

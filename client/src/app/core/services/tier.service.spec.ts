@@ -76,7 +76,9 @@ describe('TierService profile lifecycle', () => {
     stale.flush(profileOf('old-user'));
 
     expect(tier.profile()).toBeNull();
-    // the stale answer is dropped and the profile is requested again for the current session
+    // the stale answer is dropped without a refetch; the next caller asks again
+    http.verify();
+    tier.ensureLoaded().subscribe();
     http.expectOne('/api/me').flush(profileOf('new-user'));
     expect(tier.profile()?.id).toBe('new-user');
   });
