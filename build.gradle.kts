@@ -4,6 +4,7 @@ plugins {
     kotlin("plugin.jpa") version "2.2.21"
     id("org.springframework.boot") version "4.0.3"
     id("io.spring.dependency-management") version "1.1.7"
+    jacoco
 }
 
 group = "org.sightech"
@@ -95,8 +96,19 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     systemProperty("spring.profiles.active", System.getProperty("spring.profiles.active") ?: "local")
 }
 
+tasks.jacocoTestReport {
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
 tasks.withType<Test> {
     useJUnitPlatform()
+    // The tests depend on Docker and a live database, which Gradle does not track as inputs, so
+    // never replay old results from the build cache or skip the task as up to date.
+    outputs.cacheIf { false }
+    outputs.upToDateWhen { false }
     // Keep test-run logs out of the dev server's ~/.memoryvault/logs/memoryvault.log
     // (which the Admin > Logs tab reads). Logback and LocalLogService both resolve this
     // system property, so tests write and read build/test-logs/ instead.

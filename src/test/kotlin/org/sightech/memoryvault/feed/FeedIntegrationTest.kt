@@ -3,6 +3,7 @@ package org.sightech.memoryvault.feed
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.sightech.memoryvault.support.AsSystemUser
+import org.sightech.memoryvault.support.SharedPostgres
 import org.sightech.memoryvault.feed.entity.FeedCategory
 import org.sightech.memoryvault.feed.repository.FeedCategoryRepository
 import org.sightech.memoryvault.feed.repository.FeedRepository
@@ -12,39 +13,17 @@ import org.sightech.memoryvault.feed.service.RssFetchService
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
-import org.testcontainers.postgresql.PostgreSQLContainer
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-@Testcontainers
+@SharedPostgres
 @SpringBootTest
 @ActiveProfiles("test")
 @AsSystemUser
 class FeedIntegrationTest {
-
-    companion object {
-        @Container
-        val postgres = PostgreSQLContainer("postgres:16-alpine").apply {
-            withDatabaseName("memoryvault_test")
-            withUsername("memoryvault")
-            withPassword("memoryvault")
-        }
-
-        @DynamicPropertySource
-        @JvmStatic
-        fun configureProperties(registry: DynamicPropertyRegistry) {
-            registry.add("spring.datasource.url", postgres::getJdbcUrl)
-            registry.add("spring.datasource.username", postgres::getUsername)
-            registry.add("spring.datasource.password", postgres::getPassword)
-        }
-    }
 
     @Autowired lateinit var feedService: FeedService
     @Autowired lateinit var feedItemService: FeedItemService
