@@ -5,7 +5,9 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.datasource.DataSourceTransactionManager
 import org.springframework.test.context.junit.jupiter.SpringExtension
+import org.springframework.transaction.support.TransactionTemplate
 import javax.sql.DataSource
 
 /**
@@ -22,36 +24,62 @@ annotation class SharedPostgres
 class ResetDatabaseExtension : BeforeAllCallback {
     override fun beforeAll(context: ExtensionContext) {
         val dataSource = SpringExtension.getApplicationContext(context).getBean(DataSource::class.java)
-        resetDatabase(JdbcTemplate(dataSource))
+        resetDatabase(dataSource)
     }
 
     companion object {
-        private const val SYSTEM_USER_ID = "00000000-0000-0000-0000-000000000001"
+        private const val SNAPSHOT_SCHEMA = "test_seed_snapshot"
 
-        // Seed password hash written by migration V4 for the system user.
-        private const val SYSTEM_USER_PASSWORD_HASH =
-            "\$2b\$12\$nDUurP9RwJl.cj36vBkDn.jRLEF/y/4V2aQ1VVJfQ05o/pcvjLXt6"
+        /** Tables that had rows right after the migrations ran, with their copyable columns. */
+        private var seededTables: Map<String, List<String>>? = null
 
         /**
-         * Truncates every table except Flyway's history, then restores the rows the migrations
-         * seed: the system user and its "Subscribed" feed category.
+         * Restores the database to its post-migration state. The first call (before any test has
+         * written data) snapshots every table that migrations left rows in, into a side schema.
+         * Every call truncates all tables except Flyway's history and copies the snapshot back, so
+         * seed data added by future migrations is restored without being listed here.
          */
-        fun resetDatabase(jdbc: JdbcTemplate) {
+        @Synchronized
+        fun resetDatabase(dataSource: DataSource) {
+            val jdbc = JdbcTemplate(dataSource)
             val tables = jdbc.queryForList(
                 "SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename <> 'flyway_schema_history'",
                 String::class.java
             )
-            if (tables.isNotEmpty()) {
-                jdbc.execute("TRUNCATE TABLE " + tables.joinToString(", ") { "\"$it\"" } + " CASCADE")
+            val seeded = seededTables ?: takeSnapshot(jdbc, tables).also { seededTables = it }
+
+            // Superuser-only replica mode skips FK checks, so rows can be restored in any order.
+            TransactionTemplate(DataSourceTransactionManager(dataSource)).executeWithoutResult {
+                jdbc.execute("SET LOCAL session_replication_role = replica")
+                if (tables.isNotEmpty()) {
+                    jdbc.execute("TRUNCATE TABLE " + tables.joinToString(", ") { "\"$it\"" } + " CASCADE")
+                }
+                seeded.forEach { (table, columns) ->
+                    val cols = columns.joinToString(", ") { "\"$it\"" }
+                    jdbc.execute("INSERT INTO \"$table\" ($cols) SELECT $cols FROM $SNAPSHOT_SCHEMA.\"$table\"")
+                }
             }
-            jdbc.update(
-                "INSERT INTO users (id, email, password_hash, display_name, role) VALUES (?::uuid, ?, ?, ?, ?)",
-                SYSTEM_USER_ID, "system@memoryvault.local", SYSTEM_USER_PASSWORD_HASH, "System", "OWNER"
-            )
-            jdbc.update(
-                "INSERT INTO feed_categories (id, user_id, name, sort_order) VALUES (gen_random_uuid(), ?::uuid, 'Subscribed', 0)",
-                SYSTEM_USER_ID
-            )
+        }
+
+        private fun takeSnapshot(jdbc: JdbcTemplate, tables: List<String>): Map<String, List<String>> {
+            jdbc.execute("DROP SCHEMA IF EXISTS $SNAPSHOT_SCHEMA CASCADE")
+            jdbc.execute("CREATE SCHEMA $SNAPSHOT_SCHEMA")
+            val seeded = mutableMapOf<String, List<String>>()
+            for (table in tables) {
+                val count = jdbc.queryForObject("SELECT count(*) FROM \"$table\"", Long::class.java) ?: 0L
+                if (count == 0L) continue
+                val columns = jdbc.queryForList(
+                    "SELECT column_name FROM information_schema.columns " +
+                        "WHERE table_schema = current_schema() AND table_name = ? AND is_generated = 'NEVER' " +
+                        "ORDER BY ordinal_position",
+                    String::class.java,
+                    table
+                )
+                val cols = columns.joinToString(", ") { "\"$it\"" }
+                jdbc.execute("CREATE TABLE $SNAPSHOT_SCHEMA.\"$table\" AS SELECT $cols FROM \"$table\"")
+                seeded[table] = columns
+            }
+            return seeded
         }
     }
 }
