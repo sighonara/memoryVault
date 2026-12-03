@@ -45,6 +45,12 @@ variable "db_password" {
   sensitive   = true
 }
 
+variable "cloudtrail_retention_days" {
+  description = "Days to keep CloudTrail audit logs in S3 before they expire"
+  type        = number
+  default     = 365
+}
+
 variable "ssh_allowed_cidr" {
   description = "CIDR block allowed to SSH into EC2 (your IP, e.g., 1.2.3.4/32)"
   type        = string
@@ -53,6 +59,18 @@ variable "ssh_allowed_cidr" {
 variable "ec2_key_pair_name" {
   description = "Name of the EC2 key pair for SSH access"
   type        = string
+}
+
+variable "github_deploy_branch" {
+  description = "Branch whose GitHub Actions runs may assume the deploy role"
+  type        = string
+  default     = "master"
+}
+
+variable "github_repository" {
+  description = "GitHub repository (owner/name) allowed to assume the deploy role"
+  type        = string
+  default     = "sighonara/memoryVault"
 }
 
 variable "jwt_secret" {

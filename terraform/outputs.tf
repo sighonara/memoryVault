@@ -18,6 +18,11 @@ output "ecr_repository_url" {
   value       = aws_ecr_repository.app.repository_url
 }
 
+output "cloudtrail_bucket_name" {
+  description = "S3 bucket that receives the CloudTrail audit logs"
+  value       = aws_s3_bucket.cloudtrail.id
+}
+
 output "cloudwatch_log_group" {
   description = "CloudWatch log group name"
   value       = aws_cloudwatch_log_group.app.name
@@ -31,6 +36,11 @@ output "domain_name" {
 output "ec2_instance_id" {
   description = "EC2 instance ID (used for SSM commands)"
   value       = aws_instance.app.id
+}
+
+output "github_deploy_role_arn" {
+  description = "IAM role GitHub Actions assumes to deploy"
+  value       = aws_iam_role.github_deploy.arn
 }
 
 output "nameservers" {
