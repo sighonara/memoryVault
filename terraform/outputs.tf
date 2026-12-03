@@ -38,6 +38,11 @@ output "ec2_instance_id" {
   value       = aws_instance.app.id
 }
 
+output "github_deploy_role_arn" {
+  description = "IAM role GitHub Actions assumes to deploy"
+  value       = aws_iam_role.github_deploy.arn
+}
+
 output "nameservers" {
   description = "Route 53 nameservers (set these at your domain registrar if using external DNS)"
   value       = data.aws_route53_zone.main.name_servers

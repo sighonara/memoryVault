@@ -61,6 +61,18 @@ variable "ec2_key_pair_name" {
   type        = string
 }
 
+variable "github_deploy_branch" {
+  description = "Branch whose GitHub Actions runs may assume the deploy role"
+  type        = string
+  default     = "master"
+}
+
+variable "github_repository" {
+  description = "GitHub repository (owner/name) allowed to assume the deploy role"
+  type        = string
+  default     = "sighonara/memoryVault"
+}
+
 variable "jwt_secret" {
   description = "JWT signing secret for the application"
   type        = string
