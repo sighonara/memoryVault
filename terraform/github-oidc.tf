@@ -81,13 +81,26 @@ resource "aws_iam_role_policy" "github_deploy" {
         Resource = "arn:aws:ssm:${var.aws_region}::document/AWS-RunShellScript"
       },
       {
-        Sid      = "DeployToAppInstance"
+        # SendCommand's instance-tag check is documented under both the ec2: and
+        # ssm: condition keys; one statement per key so either one matches.
+        Sid      = "DeployToAppInstanceEc2Tag"
         Effect   = "Allow"
         Action   = ["ssm:SendCommand"]
         Resource = "arn:aws:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:instance/*"
         Condition = {
           StringEquals = {
             "ec2:ResourceTag/Name" = "${var.project_name}-app"
+          }
+        }
+      },
+      {
+        Sid      = "DeployToAppInstanceSsmTag"
+        Effect   = "Allow"
+        Action   = ["ssm:SendCommand"]
+        Resource = "arn:aws:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:instance/*"
+        Condition = {
+          StringEquals = {
+            "ssm:resourceTag/Name" = "${var.project_name}-app"
           }
         }
       },

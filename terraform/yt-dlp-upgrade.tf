@@ -44,13 +44,26 @@ resource "aws_iam_role_policy" "eventbridge_ssm" {
       },
       {
         # Same tag the event target selects, so a replaced instance still matches.
-        Sid      = "AppInstanceOnly"
+        # SendCommand's instance-tag check is documented under both the ec2: and
+        # ssm: condition keys; one statement per key so either one matches.
+        Sid      = "AppInstanceOnlyEc2Tag"
         Effect   = "Allow"
         Action   = ["ssm:SendCommand"]
         Resource = "arn:aws:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:instance/*"
         Condition = {
           StringEquals = {
             "ec2:ResourceTag/Name" = "${var.project_name}-app"
+          }
+        }
+      },
+      {
+        Sid      = "AppInstanceOnlySsmTag"
+        Effect   = "Allow"
+        Action   = ["ssm:SendCommand"]
+        Resource = "arn:aws:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:instance/*"
+        Condition = {
+          StringEquals = {
+            "ssm:resourceTag/Name" = "${var.project_name}-app"
           }
         }
       }
