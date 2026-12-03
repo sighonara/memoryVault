@@ -59,10 +59,10 @@ class CognitoJwtFilter(
                 displayName = email.substringBefore("@"),
                 role = UserRole.VIEWER
             ))
-            log.info("Auto-provisioned user email={} role={}", email, UserRole.VIEWER)
+            log.info("Auto-provisioned user userId={} role={}", user.id, UserRole.VIEWER)
             user
         } catch (ex: org.springframework.dao.DataIntegrityViolationException) {
-            log.info("Concurrent provision for email={}, fetching existing row", email)
+            log.info("Concurrent provision detected, fetching existing row")
             userRepository.findByEmailIgnoreCase(email) ?: throw ex
         }
     }
