@@ -45,6 +45,12 @@ variable "db_password" {
   sensitive   = true
 }
 
+variable "cloudtrail_retention_days" {
+  description = "Days to keep CloudTrail audit logs in S3 before they expire"
+  type        = number
+  default     = 365
+}
+
 variable "ssh_allowed_cidr" {
   description = "CIDR block allowed to SSH into EC2 (your IP, e.g., 1.2.3.4/32)"
   type        = string

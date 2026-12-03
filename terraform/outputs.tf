@@ -18,6 +18,11 @@ output "ecr_repository_url" {
   value       = aws_ecr_repository.app.repository_url
 }
 
+output "cloudtrail_bucket_name" {
+  description = "S3 bucket that receives the CloudTrail audit logs"
+  value       = aws_s3_bucket.cloudtrail.id
+}
+
 output "cloudwatch_log_group" {
   description = "CloudWatch log group name"
   value       = aws_cloudwatch_log_group.app.name
