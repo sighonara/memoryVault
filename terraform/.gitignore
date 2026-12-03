@@ -4,9 +4,10 @@
 *.tfstate.backup
 .terraform.lock.hcl
 
-# Secrets
+# Secrets (saved plan files can contain secret values too)
 terraform.tfvars
 *.auto.tfvars
+*.tfplan
 
 # Lambda build artifacts produced by data.archive_file
 .build/
