@@ -1,6 +1,6 @@
 # Terraform Bootstrap
 
-Run this script **once** before the first `terraform init`. It creates the S3 bucket and DynamoDB table that Terraform uses to store and lock its state.
+Run this script **once** before the first `terraform init`. It creates the S3 bucket that Terraform uses to store its state. Terraform locks the state with a lock file in the same bucket (`use_lockfile = true`, Terraform 1.10+), so no separate lock table is needed.
 
 ## Prerequisites
 
@@ -19,8 +19,7 @@ AWS_REGION=us-west-2 ./bootstrap.sh
 
 ## What it creates
 
-- S3 bucket `memoryvault-terraform-state` (versioned, encrypted, no public access)
-- DynamoDB table `memoryvault-terraform-locks` (for state locking)
+- S3 bucket `memoryvault-terraform-state` (versioned, encrypted, no public access); it also holds the state lock file
 
 ## After bootstrapping
 
