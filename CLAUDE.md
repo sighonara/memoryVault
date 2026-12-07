@@ -45,6 +45,7 @@ src/main/kotlin/org/sightech/memoryvault/
 - `./scripts/test-graphql.sh` — run GraphQL/integration tests
 - `./scripts/require-backend.sh` — shared check that backend is running (prompts user if not)
 - `./scripts/smoke-test.sh` — smoke test against running instance
+- `./scripts/infra-check.sh` — read-only prod check: `terraform plan` drift check (local tfvars) + smoke test. Never add apply/destroy to it or to any workflow: there is no separate environment, so they would hit prod
 
 ### Conventions
 

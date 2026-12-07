@@ -1,0 +1,36 @@
+name: Smoke Test
+
+# Manual-only: runs the smoke test against the live site. It uses no AWS
+# credentials and no secrets, so it cannot change anything.
+#
+# The drift check (does AWS match the Terraform code?) needs prod's variables,
+# so it runs locally: ./scripts/infra-check.sh. Do not add Terraform here; this
+# repo's Actions logs are public, and there is no separate environment, so any
+# destroy/apply would hit prod.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Read-only: GET requests to public pages, plus two POSTs with no key that
+      # prod must reject with 401. Skips login entirely when Cognito is on (prod).
+      - name: Run smoke tests
+        run: ./scripts/smoke-test.sh https://mem-vault.com
+
+      - name: Report result
+        if: always()
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then
+            echo "## Smoke Test PASSED" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## Smoke Test FAILED" >> "$GITHUB_STEP_SUMMARY"
+            echo "Check logs above for details." >> "$GITHUB_STEP_SUMMARY"
+          fi
