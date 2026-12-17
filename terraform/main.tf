@@ -1,5 +1,6 @@
 terraform {
-  required_version = ">= 1.5"
+  # 1.10+ for S3-native state locking (use_lockfile).
+  required_version = ">= 1.10"
 
   required_providers {
     aws = {
@@ -16,12 +17,14 @@ terraform {
     }
   }
 
+  # State lock is a terraform.tfstate.tflock object next to the state in the
+  # same bucket; no separate lock table.
   backend "s3" {
-    bucket         = "memoryvault-terraform-state"
-    key            = "terraform.tfstate"
-    region         = "us-east-1"
-    dynamodb_table = "memoryvault-terraform-locks"
-    encrypt        = true
+    bucket       = "memoryvault-terraform-state"
+    encrypt      = true
+    key          = "terraform.tfstate"
+    region       = "us-east-1"
+    use_lockfile = true
   }
 }
 

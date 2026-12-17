@@ -5,39 +5,18 @@ import org.sightech.memoryvault.support.AsSystemUser
 import org.sightech.memoryvault.auth.CurrentUser
 import org.sightech.memoryvault.bookmark.service.BookmarkService
 import org.springframework.beans.factory.annotation.Autowired
+import org.sightech.memoryvault.support.SharedPostgres
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-@Testcontainers
+@SharedPostgres
 @SpringBootTest
 @ActiveProfiles("test")
 @AsSystemUser
 class BookmarkIntegrationTest {
-
-    companion object {
-        @Container
-        val postgres = PostgreSQLContainer("postgres:16-alpine").apply {
-            withDatabaseName("memoryvault_test")
-            withUsername("memoryvault")
-            withPassword("memoryvault")
-        }
-
-        @DynamicPropertySource
-        @JvmStatic
-        fun configureProperties(registry: DynamicPropertyRegistry) {
-            registry.add("spring.datasource.url", postgres::getJdbcUrl)
-            registry.add("spring.datasource.username", postgres::getUsername)
-            registry.add("spring.datasource.password", postgres::getPassword)
-        }
-    }
 
     @Autowired
     lateinit var bookmarkService: BookmarkService

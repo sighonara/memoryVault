@@ -17,6 +17,7 @@ import org.sightech.memoryvault.scheduling.service.SyncJobService
 import org.sightech.memoryvault.search.ContentType
 import org.sightech.memoryvault.search.SearchService
 import org.sightech.memoryvault.stats.StatsService
+import org.sightech.memoryvault.support.SharedPostgres
 import org.sightech.memoryvault.youtube.entity.YoutubeList
 import org.sightech.memoryvault.youtube.entity.Video
 import org.sightech.memoryvault.youtube.repository.VideoRepository
@@ -26,38 +27,16 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.test.context.ActiveProfiles
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
-import org.testcontainers.postgresql.PostgreSQLContainer
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-@Testcontainers
+@SharedPostgres
 @SpringBootTest
 @ActiveProfiles("test")
 @AsSystemUser
 class CrossCuttingIntegrationTest {
-
-    companion object {
-        @Container
-        val postgres = PostgreSQLContainer("postgres:16-alpine").apply {
-            withDatabaseName("memoryvault_test")
-            withUsername("memoryvault")
-            withPassword("memoryvault")
-        }
-
-        @DynamicPropertySource
-        @JvmStatic
-        fun configureProperties(registry: DynamicPropertyRegistry) {
-            registry.add("spring.datasource.url", postgres::getJdbcUrl)
-            registry.add("spring.datasource.username", postgres::getUsername)
-            registry.add("spring.datasource.password", postgres::getPassword)
-        }
-    }
 
     private val userId = UUID.fromString("00000000-0000-0000-0000-000000000001")
 

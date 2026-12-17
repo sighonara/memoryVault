@@ -28,8 +28,11 @@ resource "aws_db_instance" "main" {
   backup_window           = "03:00-04:00"
   maintenance_window      = "sun:04:00-sun:05:00"
 
-  skip_final_snapshot       = false
+  # Deleting the database (including `terraform destroy`) requires setting
+  # deletion_protection = false and applying that first.
+  deletion_protection       = true
   final_snapshot_identifier = "${var.project_name}-final-snapshot"
+  skip_final_snapshot       = false
 
   storage_encrypted = true
 

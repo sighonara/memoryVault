@@ -7,12 +7,10 @@ set -euo pipefail
 
 REGION="${AWS_REGION:-us-east-1}"
 STATE_BUCKET="memoryvault-terraform-state"
-LOCK_TABLE="memoryvault-terraform-locks"
 
 echo "=== Bootstrapping Terraform backend ==="
 echo "Region: $REGION"
 echo "State bucket: $STATE_BUCKET"
-echo "Lock table: $LOCK_TABLE"
 echo ""
 
 # Create S3 bucket for state
@@ -49,15 +47,8 @@ aws s3api put-public-access-block \
   --public-access-block-configuration \
     BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
 
-# Create DynamoDB table for state locking
-echo "Creating DynamoDB lock table..."
-aws dynamodb create-table \
-  --table-name "$LOCK_TABLE" \
-  --attribute-definitions AttributeName=LockID,AttributeType=S \
-  --key-schema AttributeName=LockID,KeyType=HASH \
-  --billing-mode PAY_PER_REQUEST \
-  --region "$REGION" \
-  2>/dev/null || echo "  (table may already exist — that's OK)"
+# State locking uses a lock file in this same bucket (backend use_lockfile = true),
+# so no separate lock table is needed.
 
 echo ""
 echo "=== Bootstrap complete ==="

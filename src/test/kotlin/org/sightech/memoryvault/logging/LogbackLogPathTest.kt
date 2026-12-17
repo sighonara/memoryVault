@@ -4,14 +4,10 @@ import ch.qos.logback.classic.LoggerContext
 import ch.qos.logback.core.rolling.RollingFileAppender
 import ch.qos.logback.core.rolling.TimeBasedRollingPolicy
 import org.junit.jupiter.api.Test
+import org.sightech.memoryvault.support.SharedPostgres
 import org.slf4j.LoggerFactory
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
-import org.testcontainers.postgresql.PostgreSQLContainer
 import java.io.File
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -28,28 +24,13 @@ import kotlin.test.assertTrue
  * This test overrides it with a Spring-level (inlined) property and asserts logback follows
  * the Spring value — which a plain `<property>` would not.
  */
-@Testcontainers
+@SharedPostgres
 @SpringBootTest(properties = ["memoryvault.logging.path=" + LogbackLogPathTest.LOG_DIR])
 @ActiveProfiles("test")
 class LogbackLogPathTest {
 
     companion object {
         const val LOG_DIR = "build/test-logs/logback-log-path-test"
-
-        @Container
-        val postgres = PostgreSQLContainer("postgres:16-alpine").apply {
-            withDatabaseName("memoryvault_test")
-            withUsername("memoryvault")
-            withPassword("memoryvault")
-        }
-
-        @DynamicPropertySource
-        @JvmStatic
-        fun configureProperties(registry: DynamicPropertyRegistry) {
-            registry.add("spring.datasource.url", postgres::getJdbcUrl)
-            registry.add("spring.datasource.username", postgres::getUsername)
-            registry.add("spring.datasource.password", postgres::getPassword)
-        }
     }
 
     private val loggerContext get() = LoggerFactory.getILoggerFactory() as LoggerContext

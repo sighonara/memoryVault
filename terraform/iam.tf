@@ -46,7 +46,8 @@ resource "aws_iam_role_policy" "ec2_s3" {
   })
 }
 
-# CloudWatch Logs for log shipping
+# CloudWatch Logs: the CloudWatch agent ships the app log to its log group, and the
+# Admin Logs tab queries that same group with Logs Insights.
 resource "aws_iam_role_policy" "ec2_cloudwatch" {
   name = "${var.project_name}-ec2-cloudwatch"
   role = aws_iam_role.ec2.id
@@ -55,16 +56,34 @@ resource "aws_iam_role_policy" "ec2_cloudwatch" {
     Version = "2012-10-17"
     Statement = [
       {
+        Sid    = "ShipAppLogs"
         Effect = "Allow"
         Action = [
           "logs:CreateLogGroup",
           "logs:CreateLogStream",
-          "logs:PutLogEvents",
           "logs:DescribeLogStreams",
-          "logs:StartQuery",
-          "logs:GetQueryResults"
+          "logs:PutLogEvents"
         ]
-        Resource = "arn:aws:logs:${var.aws_region}:*:*"
+        Resource = [
+          aws_cloudwatch_log_group.app.arn,
+          "${aws_cloudwatch_log_group.app.arn}:*"
+        ]
+      },
+      {
+        Sid    = "QueryAppLogs"
+        Effect = "Allow"
+        Action = ["logs:StartQuery"]
+        Resource = [
+          aws_cloudwatch_log_group.app.arn,
+          "${aws_cloudwatch_log_group.app.arn}:*"
+        ]
+      },
+      {
+        # GetQueryResults does not support resource-level permissions.
+        Sid      = "ReadQueryResults"
+        Effect   = "Allow"
+        Action   = ["logs:GetQueryResults"]
+        Resource = "*"
       }
     ]
   })
